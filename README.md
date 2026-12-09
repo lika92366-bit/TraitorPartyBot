@@ -26,7 +26,7 @@
    - `ALLOWED_TELEGRAM_USER_ID` — ваш числовой Telegram ID.
 3. Создайте KV namespace, например `MARK_MEMORY`, и привяжите его к Worker с переменной `MARK_MEMORY`.
 4. Deploy.
-5. Один раз отправьте POST-запрос на `https://АДРЕС-ВАШЕГО-WORKER/setup` с заголовком `Authorization: Bearer ВАШ_SETUP_SECRET`. Это установит webhook Telegram. Не публикуйте URL с секретами и сам секрет.
+5. Откройте в браузере `https://АДРЕС-ВАШЕГО-WORKER/setup`. Появится простая страница подключения: введите туда значение `SETUP_SECRET` и нажмите «Подключить Telegram». Секрет не публикуйте и не отправляйте в чаты.
 6. Откройте бота в Telegram и отправьте `/start`.
 
 ## Команды
