@@ -35,6 +35,17 @@ async function handleUpdate(update, env) {
   }
 
   const key = String(msg.from.id);
+  // Free-model protection: allow one AI request every 5 minutes.
+  const cooldownKey = `cooldown:${key}`;
+  const lastRequest = Number(await env.MARK_MEMORY.get(cooldownKey) || 0);
+  const waitMs = 5 * 60 * 1000 - (Date.now() - lastRequest);
+  if (waitMs > 0) {
+    const waitMinutes = Math.ceil(waitMs / 60000);
+    await reply(env, chatId, `Я на небольшом бесплатном лимите 🙂 Напиши мне снова примерно через ${waitMinutes} мин.`);
+    return;
+  }
+  await env.MARK_MEMORY.put(cooldownKey, String(Date.now()), { expirationTtl: 300 });
+
   let history = [];
   try { history = JSON.parse((await env.MARK_MEMORY.get(key)) || "[]"); } catch {}
   history = Array.isArray(history) ? history.slice(-16) : [];
