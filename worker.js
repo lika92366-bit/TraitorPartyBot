@@ -44,8 +44,6 @@ async function handleUpdate(update, env) {
     await reply(env, chatId, `Я на небольшом бесплатном лимите 🙂 Напиши мне снова примерно через ${waitMinutes} мин.`);
     return;
   }
-  await env.MARK_MEMORY.put(cooldownKey, String(Date.now()), { expirationTtl: 300 });
-
   let history = [];
   try { history = JSON.parse((await env.MARK_MEMORY.get(key)) || "[]"); } catch {}
   history = Array.isArray(history) ? history.slice(-16) : [];
@@ -75,6 +73,7 @@ async function handleUpdate(update, env) {
     const answer = data.choices?.[0]?.message?.content || "Не получилось сформулировать ответ.";
     history.push({ role: "user", content: text }, { role: "assistant", content: answer });
     await env.MARK_MEMORY.put(key, JSON.stringify(history.slice(-20)));
+    await env.MARK_MEMORY.put(cooldownKey, String(Date.now()), { expirationTtl: 300 });
     await reply(env, chatId, answer);
   } catch (e) {
     console.error("Chat request failed", e);
@@ -86,9 +85,18 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/") return new Response("Mark bot is ready.");
+    if (url.pathname === "/health") {
+      return Response.json({ ok: true, service: "Mark Telegram bot" });
+    }
+    if (url.pathname === "/setup" && request.method === "GET") {
+      const page = `<!doctype html><html lang="ru"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Настройка Марка</title><body style="font:16px system-ui;max-width:520px;margin:40px auto;padding:0 18px"><h2>Подключение Марка к Telegram</h2><p>Вставь значение секрета SETUP_SECRET, которое ты добавила в Cloudflare Secrets. Оно отправится только этому Worker.</p><input id="secret" type="password" autocomplete="off" placeholder="SETUP_SECRET" style="box-sizing:border-box;width:100%;padding:13px;font-size:16px"><button id="go" style="margin-top:12px;padding:13px 18px;font-size:16px">Подключить Telegram</button><p id="status" role="status"></p><script>document.getElementById('go').onclick=async()=>{const s=document.getElementById('secret').value;const out=document.getElementById('status');if(!s){out.textContent='Введи секрет.';return;}out.textContent='Подключаю…';try{const r=await fetch('/setup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret:s})});const t=await r.text();out.textContent=r.ok?'Готово! Telegram webhook подключён. Открой бота и отправь /start.':'Не получилось: '+t;}catch(e){out.textContent='Ошибка соединения. Попробуй ещё раз.';}}</script></body></html>`;
+      return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
     if (url.pathname === "/setup" && request.method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch {}
       const auth = request.headers.get("Authorization");
-      if (auth !== `Bearer ${env.SETUP_SECRET}`) return new Response("Unauthorized", { status: 401 });
+      if (auth !== `Bearer ${env.SETUP_SECRET}` && body.secret !== env.SETUP_SECRET) return new Response("Unauthorized", { status: 401 });
       const webhookUrl = `${url.origin}/webhook`;
       const result = await telegram(env, "setWebhook", {
         url: webhookUrl,
